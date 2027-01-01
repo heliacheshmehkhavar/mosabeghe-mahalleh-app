@@ -1,3 +1,5 @@
+export type TeamDistributionMode = 'mixed' | 'same-team' | 'random';
+
 export interface MainTeamDef {
   id: string;
   name: string;
@@ -34,36 +36,72 @@ function shuffleArray<T>(items: T[]): T[] {
 
 /**
  * Splits players into `teamCount` output teams of up to `teamSize` members.
- * When `balanceMainTeams` is true, players from each main team are shuffled
- * separately and dealt round-robin across output teams so every output team
- * gets an even mix (e.g. 1 from Red + 1 from Blue).
+ * - 'mixed': Balanced mix across main teams (e.g. 1 Red + 1 Blue per team).
+ * - 'same-team': All members of each output team come randomly from the same main team
+ *   (e.g. 3 random pairs from Team A + 3 random pairs from Team B).
+ * - 'random': Pure random across all players.
  */
 export function generateTeams(
   players: PlayerEntry[],
   mainTeams: MainTeamDef[],
   teamCount: number,
   teamSize: number,
-  balanceMainTeams: boolean
+  mode: TeamDistributionMode = 'mixed'
 ): TeamGenerationResult {
   const safeCount = Math.max(1, Math.min(20, Math.floor(teamCount)));
   const safeSize = Math.max(1, Math.min(20, Math.floor(teamSize)));
   const maxCapacity = safeCount * safeSize;
 
-  let orderedPool: PlayerEntry[] = [];
+  let buckets: PlayerEntry[][] = Array.from({ length: safeCount }, () => []);
   let leftovers: PlayerEntry[] = [];
 
-  if (balanceMainTeams) {
+  if (mode === 'same-team') {
+    const groups = mainTeams.map((mt) =>
+      shuffleArray(players.filter((p) => p.mainTeamId === mt.id))
+    );
+    const knownIds = new Set(mainTeams.map((m) => m.id));
+    const unknown = shuffleArray(players.filter((p) => !knownIds.has(p.mainTeamId)));
+    if (unknown.length > 0) groups.push(unknown);
+
+    const formedTeams: PlayerEntry[][] = [];
+    const remainderPool: PlayerEntry[] = [];
+
+    for (const grp of groups) {
+      let idx = 0;
+      while (idx + safeSize <= grp.length && formedTeams.length < safeCount) {
+        formedTeams.push(grp.slice(idx, idx + safeSize));
+        idx += safeSize;
+      }
+      if (idx < grp.length) {
+        remainderPool.push(...grp.slice(idx));
+      }
+    }
+
+    // Fill formed teams into buckets, and put any leftover players into empty slots only if needed or leftovers
+    for (let i = 0; i < formedTeams.length && i < safeCount; i++) {
+      buckets[i] = formedTeams[i];
+    }
+
+    // If there are still empty team buckets (< safeCount) and remainderPool has players from same team chunks
+    let remIdx = 0;
+    for (let b = formedTeams.length; b < safeCount && remIdx < remainderPool.length; b++) {
+      const chunk = remainderPool.slice(remIdx, remIdx + safeSize);
+      buckets[b] = chunk;
+      remIdx += chunk.length;
+    }
+    if (remIdx < remainderPool.length) {
+      leftovers = remainderPool.slice(remIdx);
+    }
+  } else if (mode === 'mixed') {
     const shuffledGroups = shuffleArray(mainTeams).map((mt) =>
       shuffleArray(players.filter((p) => p.mainTeamId === mt.id))
     );
-
     const knownIds = new Set(mainTeams.map((m) => m.id));
     const unknownGroup = shuffleArray(players.filter((p) => !knownIds.has(p.mainTeamId)));
     if (unknownGroup.length > 0) {
       shuffledGroups.push(unknownGroup);
     }
 
-    // Take players proportionally across main teams up to maxCapacity
     const selectedFromGroups: PlayerEntry[][] = shuffledGroups.map(() => []);
     let selectedTotal = 0;
     const cursors = shuffledGroups.map(() => 0);
@@ -83,29 +121,33 @@ export function generateTeams(
       if (!progressed) break;
     }
 
-    // Concatenate group-by-group so slot-by-slot dealing pairs 1 from each main team
-    orderedPool = selectedFromGroups.flat();
-
+    const orderedPool = selectedFromGroups.flat();
     for (let g = 0; g < shuffledGroups.length; g++) {
       for (let i = cursors[g]; i < shuffledGroups[g].length; i++) {
         leftovers.push(shuffledGroups[g][i]);
       }
     }
+
+    let cursor = 0;
+    for (let slot = 0; slot < safeSize; slot++) {
+      for (let t = 0; t < safeCount; t++) {
+        if (cursor >= orderedPool.length) break;
+        buckets[t].push(orderedPool[cursor]);
+        cursor++;
+      }
+    }
   } else {
     const shuffled = shuffleArray(players);
-    orderedPool = shuffled.slice(0, maxCapacity);
+    const orderedPool = shuffled.slice(0, maxCapacity);
     leftovers = shuffled.slice(maxCapacity);
-  }
 
-  const buckets: PlayerEntry[][] = Array.from({ length: safeCount }, () => []);
-  let cursor = 0;
-
-  // Deal slot-by-slot across all output teams
-  for (let slot = 0; slot < safeSize; slot++) {
-    for (let t = 0; t < safeCount; t++) {
-      if (cursor >= orderedPool.length) break;
-      buckets[t].push(orderedPool[cursor]);
-      cursor++;
+    let cursor = 0;
+    for (let slot = 0; slot < safeSize; slot++) {
+      for (let t = 0; t < safeCount; t++) {
+        if (cursor >= orderedPool.length) break;
+        buckets[t].push(orderedPool[cursor]);
+        cursor++;
+      }
     }
   }
 

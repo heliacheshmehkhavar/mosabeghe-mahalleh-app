@@ -10,14 +10,16 @@ import {
   ListPlus,
   Edit3,
   Plus,
+  Send,
 } from 'lucide-react';
-import type { AppContextValue } from '../../core/types';
+import type { AppContextValue, DoarPairEntry } from '../../core/types';
 import { loadStorage, saveStorage } from '../../core/storage';
 import { toPersianDigits } from '../../core/persian';
 import {
   generateTeams,
   type MainTeamDef,
   type PlayerEntry,
+  type TeamDistributionMode,
   type TeamGenerationResult,
 } from './teamAlgorithm';
 
@@ -61,7 +63,7 @@ interface PersistedState {
   players: PlayerEntry[];
   teamCount: number;
   teamSize: number;
-  balanceMainTeams: boolean;
+  distributionMode: TeamDistributionMode;
 }
 
 const DEFAULT_PERSISTED: PersistedState = {
@@ -69,10 +71,11 @@ const DEFAULT_PERSISTED: PersistedState = {
   players: [],
   teamCount: 6,
   teamSize: 2,
-  balanceMainTeams: true,
+  distributionMode: 'same-team',
 };
 
-export const TeamMakerFeature: React.FC<{ ctx: AppContextValue }> = () => {
+export const TeamMakerFeature: React.FC<{ ctx: AppContextValue }> = ({ ctx }) => {
+  const { setScoreState, setActiveTab } = ctx;
   const initial = useMemo(
     () => loadStorage<PersistedState>(STORAGE_KEY, DEFAULT_PERSISTED),
     []
@@ -84,8 +87,8 @@ export const TeamMakerFeature: React.FC<{ ctx: AppContextValue }> = () => {
   const [players, setPlayers] = useState<PlayerEntry[]>(initial.players ?? []);
   const [teamCount, setTeamCount] = useState<number>(initial.teamCount ?? 6);
   const [teamSize, setTeamSize] = useState<number>(initial.teamSize ?? 2);
-  const [balanceMainTeams, setBalanceMainTeams] = useState<boolean>(
-    initial.balanceMainTeams ?? true
+  const [distributionMode, setDistributionMode] = useState<TeamDistributionMode>(
+    initial.distributionMode ?? 'same-team'
   );
 
   const [newPlayerName, setNewPlayerName] = useState('');
@@ -97,6 +100,7 @@ export const TeamMakerFeature: React.FC<{ ctx: AppContextValue }> = () => {
   const [editingTeams, setEditingTeams] = useState(false);
   const [result, setResult] = useState<TeamGenerationResult | null>(null);
   const [copied, setCopied] = useState(false);
+  const [sentToDoar, setSentToDoar] = useState(false);
 
   const persist = (next: Partial<PersistedState>) => {
     saveStorage(STORAGE_KEY, {
@@ -104,7 +108,7 @@ export const TeamMakerFeature: React.FC<{ ctx: AppContextValue }> = () => {
       players,
       teamCount,
       teamSize,
-      balanceMainTeams,
+      distributionMode,
       ...next,
     });
   };
@@ -163,15 +167,14 @@ export const TeamMakerFeature: React.FC<{ ctx: AppContextValue }> = () => {
     setPlayers(nextPlayers);
     setTeamCount(6);
     setTeamSize(2);
-    setBalanceMainTeams(true);
     persist({
       mainTeams: baseTeams,
       players: nextPlayers,
       teamCount: 6,
       teamSize: 2,
-      balanceMainTeams: true,
+      distributionMode,
     });
-    setResult(generateTeams(nextPlayers, baseTeams, 6, 2, true));
+    setResult(generateTeams(nextPlayers, baseTeams, 6, 2, distributionMode));
   };
 
   const handleCyclePlayerTeam = (playerId: string) => {
@@ -219,8 +222,37 @@ export const TeamMakerFeature: React.FC<{ ctx: AppContextValue }> = () => {
 
   const handleGenerate = () => {
     if (players.length === 0) return;
-    const generated = generateTeams(players, mainTeams, teamCount, teamSize, balanceMainTeams);
+    const generated = generateTeams(players, mainTeams, teamCount, teamSize, distributionMode);
     setResult(generated);
+    setSentToDoar(false);
+  };
+
+  const handleSendToDoarScoreboard = () => {
+    if (!result) return;
+    const firstMainTeamId = mainTeams[0]?.id ?? 'red';
+    const pairs: DoarPairEntry[] = result.teams.slice(0, 6).map((t, idx) => {
+      const teamFlag: 'a' | 'b' =
+        t.members[0]?.mainTeamId === firstMainTeamId ? 'a' : idx < 3 ? 'a' : 'b';
+      const label = t.members.map((m) => m.name).join(' و ') || t.name;
+      return {
+        id: `dp-${idx + 1}`,
+        team: teamFlag,
+        pairName: label,
+        words: 0,
+        roundWinBonus: false,
+      };
+    });
+    setScoreState((prev) => ({
+      ...prev,
+      currentNight: {
+        ...prev.currentNight,
+        doarPairs: pairs,
+        updatedAt: Date.now(),
+      },
+    }));
+    setSentToDoar(true);
+    window.setTimeout(() => setSentToDoar(false), 1800);
+    setActiveTab('scoreboard');
   };
 
   const handleCopyResult = async () => {
@@ -232,13 +264,13 @@ export const TeamMakerFeature: React.FC<{ ctx: AppContextValue }> = () => {
           return mt ? `${m.name} (${mt.name})` : m.name;
         })
         .join(' و ');
-      const mixText = t.breakdown.map((b) => `${toPersianDigits(b.count)} از ${b.team.name}`).join('، ');
+      const mixText = t.breakdown
+        .map((b) => `${toPersianDigits(b.count)} از ${b.team.name}`)
+        .join('، ');
       return `${toPersianDigits(t.name)}: ${membersText || 'خالی'}${mixText ? ` [${mixText}]` : ''}`;
     });
     if (result.leftovers.length > 0) {
-      lines.push(
-        `ذخیره: ${result.leftovers.map((l) => l.name).join('، ')}`
-      );
+      lines.push(`ذخیره: ${result.leftovers.map((l) => l.name).join('، ')}`);
     }
 
     try {
@@ -260,7 +292,7 @@ export const TeamMakerFeature: React.FC<{ ctx: AppContextValue }> = () => {
           <div>
             <div style={{ fontWeight: 900, fontSize: 16 }}>تیم‌ساز هوشمند مسابقه محله</div>
             <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
-              تیم اصلی هر نفر را مشخص کنید و به n تیم m نفره تقسیم کنید
+              تیم اصلی هر نفر را مشخص کنید و به n تیم n نفره تقسیم کنید
             </div>
           </div>
 
@@ -474,7 +506,7 @@ export const TeamMakerFeature: React.FC<{ ctx: AppContextValue }> = () => {
 
       {/* Split Configuration Card */}
       <section className="mm-card mm-card-amber stack-sm">
-        <div style={{ fontWeight: 900, fontSize: 15 }}>تنظیم تعداد تیم‌ها و نفرات</div>
+        <div style={{ fontWeight: 900, fontSize: 15 }}>تنظیم تعداد تیم‌ها و نوع قرعه‌کشی</div>
 
         <div className="scroll-x">
           {SPLIT_PRESETS.map((preset) => {
@@ -533,19 +565,54 @@ export const TeamMakerFeature: React.FC<{ ctx: AppContextValue }> = () => {
           </div>
         </div>
 
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 700 }}>
-          <input
-            type="checkbox"
-            checked={balanceMainTeams}
-            onChange={(e) => {
-              setBalanceMainTeams(e.target.checked);
-              persist({ balanceMainTeams: e.target.checked });
-            }}
-          />
-          <span>
-            تقسیم متعادل بین تیم‌های اصلی (مثلاً در هر تیم یکی از قرمز و یکی از آبی)
-          </span>
-        </label>
+        {/* 3-way Distribution Mode Selector */}
+        <div className="stack-sm">
+          <div style={{ fontSize: 12, fontWeight: 800 }}>نحوه انتخاب اعضای هر تیم:</div>
+          <div className="stack-sm" style={{ gap: 6 }}>
+            {[
+              {
+                id: 'same-team' as const,
+                title: 'همه افراد هر تیم رندوم از یک تیم اصلی باشند',
+                desc: 'مناسب بازی دُور (مثلاً ۳ زوج از تیم الف + ۳ زوج از تیم ب)',
+              },
+              {
+                id: 'mixed' as const,
+                title: 'ترکیب متعادل از تیم‌های اصلی',
+                desc: 'مثلاً در هر تیم ۱ نفر از قرمز و ۱ نفر از آبی',
+              },
+              {
+                id: 'random' as const,
+                title: 'کاملاً تصادفی (درهم)',
+                desc: 'بدون در نظر گرفتن تیم اصلی افراد',
+              },
+            ].map((opt) => {
+              const selected = distributionMode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    setDistributionMode(opt.id);
+                    persist({ distributionMode: opt.id });
+                  }}
+                  style={{
+                    textAlign: 'right',
+                    background: selected ? 'var(--dark)' : '#fff',
+                    color: selected ? '#fff' : 'var(--ink)',
+                    border: '2px solid var(--ink)',
+                    borderRadius: 12,
+                    padding: '8px 10px',
+                    cursor: 'pointer',
+                    fontFamily: 'inherit',
+                  }}
+                >
+                  <div style={{ fontSize: 13, fontWeight: 800 }}>{opt.title}</div>
+                  <div style={{ fontSize: 11, opacity: 0.78 }}>{opt.desc}</div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         {players.length > 0 && players.length !== totalNeeded && (
           <div
@@ -561,9 +628,6 @@ export const TeamMakerFeature: React.FC<{ ctx: AppContextValue }> = () => {
           >
             ظرفیت انتخابی: {toPersianDigits(totalNeeded)} نفر ({toPersianDigits(teamCount)} تیم{' '}
             {toPersianDigits(teamSize)} نفره) • نفرات فعلی: {toPersianDigits(players.length)} نفر
-            {players.length > totalNeeded
-              ? ` (${toPersianDigits(players.length - totalNeeded)} نفر به عنوان ذخیره قرار می‌گیرند)`
-              : ` (${toPersianDigits(totalNeeded - players.length)} جای خالی می‌ماند)`}
           </div>
         )}
 
@@ -666,6 +730,20 @@ export const TeamMakerFeature: React.FC<{ ctx: AppContextValue }> = () => {
               </div>
             ))}
           </div>
+
+          {result.teams.length <= 6 && (
+            <button
+              type="button"
+              className="mm-btn mm-btn-cyan"
+              style={{ padding: '10px 12px', fontSize: 13 }}
+              onClick={handleSendToDoarScoreboard}
+            >
+              <Send size={15} />
+              <span>
+                {sentToDoar ? 'به برگه بازی دُور ارسال شد!' : 'ارسال این زوج‌ها به امتیازدهی بازی دُور'}
+              </span>
+            </button>
+          )}
 
           {result.leftovers.length > 0 && (
             <div

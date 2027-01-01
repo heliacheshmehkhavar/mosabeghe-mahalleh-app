@@ -39,18 +39,31 @@ class SoundEngine {
     }
   }
 
+  /**
+   * Crisp mechanical tick-tock pulse.
+   * Called rapidly (every 400-500ms normally, and every 220-250ms when urgent)
+   * for continuous "تیک‌تیک پشت‌هم".
+   */
   public playTick(isTock = false, urgent = false): void {
     if (this.muted) return;
     const ctx = this.getContext();
     if (!ctx) return;
 
     const now = ctx.currentTime;
-    this.triggerClick(ctx, now, isTock ? 780 : 1080, urgent ? 0.55 : 0.35);
+    const baseFreq = isTock ? (urgent ? 1050 : 860) : (urgent ? 1420 : 1180);
+    const vol = urgent ? 0.52 : 0.36;
+    this.triggerClick(ctx, now, baseFreq, vol);
+  }
 
-    if (urgent) {
-      // Subtle rapid double-tick pulse to signal final seconds
-      this.triggerClick(ctx, now + 0.14, 1380, 0.32);
-    }
+  public playTickPreview(): void {
+    if (this.muted) return;
+    this.unlock();
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [0, 0.22, 0.44, 0.66].forEach((offset, idx) => {
+      this.triggerClick(ctx, now + offset, idx % 2 === 0 ? 1280 : 940, 0.45);
+    });
   }
 
   private triggerClick(
@@ -65,22 +78,22 @@ class SoundEngine {
 
     osc.type = 'triangle';
     osc.frequency.setValueAtTime(freq, startTime);
-    osc.frequency.exponentialRampToValueAtTime(freq * 0.45, startTime + 0.045);
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.42, startTime + 0.036);
 
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(freq * 1.2, startTime);
-    filter.Q.setValueAtTime(2.5, startTime);
+    filter.frequency.setValueAtTime(freq * 1.25, startTime);
+    filter.Q.setValueAtTime(2.8, startTime);
 
     gain.gain.setValueAtTime(0.001, startTime);
-    gain.gain.linearRampToValueAtTime(volume, startTime + 0.004);
-    gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.055);
+    gain.gain.linearRampToValueAtTime(volume, startTime + 0.003);
+    gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.042);
 
     osc.connect(filter);
     filter.connect(gain);
     gain.connect(ctx.destination);
 
     osc.start(startTime);
-    osc.stop(startTime + 0.06);
+    osc.stop(startTime + 0.048);
   }
 
   public playBell(durationMs = 2000): void {

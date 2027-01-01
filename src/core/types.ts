@@ -29,7 +29,6 @@ export interface TimerPreset {
   urgentThresholdSec: number;
   tickAlways: boolean;
   accent: AccentColor;
-  /** Optional random range for Doar hidden bomb game */
   randomRangeSec?: [number, number];
   hideRemaining?: boolean;
 }
@@ -45,12 +44,44 @@ export interface GameInfo {
   rules: string[];
 }
 
-export interface TeamScoreState {
+export interface DoarPairEntry {
+  id: string;
+  team: 'a' | 'b';
+  pairName: string;
+  words: number;
+  roundWinBonus: boolean;
+}
+
+export interface QuizSeatEntry {
+  name: string;
+  team: 'a' | 'b';
+  ticks: number;
+  burns: number;
+}
+
+export interface NightRecord {
+  id: string;
+  title: string;
+  dateText: string;
   teamAName: string;
   teamBName: string;
+  /** Scores for games 1, 2, 3, 5, 6 (10x scale: 40/40/40/50/40) */
   gameScores: Record<string, { a: number; b: number }>;
-  quizTicksA: number[];
-  quizTicksB: number[];
+  /** 6 pairs for Game 7 Doar (3 from Team A, 3 from Team B) */
+  doarPairs: DoarPairEntry[];
+  /** Yellow cards count (each -2 points) */
+  yellowCards: { a: number; b: number };
+  /** Red cards count (player suspended for that round) */
+  redCards: { a: number; b: number };
+  /** Game 3 alternating 12 seats (odd indices = Team A, even = Team B) */
+  quizSeats: QuizSeatEntry[];
+  notes?: string;
+  updatedAt: number;
+}
+
+export interface TeamScoreState {
+  currentNight: NightRecord;
+  archivedNights: NightRecord[];
 }
 
 export interface AppContextValue {
