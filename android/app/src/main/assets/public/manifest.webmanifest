@@ -1,0 +1,20 @@
+{
+  "name": "مسابقه محله",
+  "short_name": "مسابقه محله",
+  "description": "تایمر هوشمند، زنگ مسابقه، بایگانی سوالات سه‌جوابی و راهنمای داوران مسابقه محله",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFF5D6",
+  "theme_color": "#EA1D75",
+  "dir": "rtl",
+  "lang": "fa",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

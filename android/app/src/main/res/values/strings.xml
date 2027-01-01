@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">مسابقه محله</string>
+    <string name="title_activity_main">مسابقه محله</string>
+    <string name="package_name">ir.mosabeghe.mahalleh</string>
+    <string name="custom_url_scheme">ir.mosabeghe.mahalleh</string>
+</resources>
