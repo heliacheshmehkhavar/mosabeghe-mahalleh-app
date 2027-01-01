@@ -1,5 +1,5 @@
 import React from 'react';
-import { Timer, BookOpenCheck, Trophy, Gamepad2 } from 'lucide-react';
+import { Timer, BookOpenCheck, Trophy, Gamepad2, Users } from 'lucide-react';
 import type { AppFeatureModule } from '../core/types';
 
 interface BottomNavProps {
@@ -13,6 +13,7 @@ const ICONS: Record<AppFeatureModule['iconName'], React.ReactNode> = {
   archive: <BookOpenCheck size={20} />,
   games: <Gamepad2 size={20} />,
   scoreboard: <Trophy size={20} />,
+  teams: <Users size={20} />,
 };
 
 export const BottomNav: React.FC<BottomNavProps> = ({ features, activeTab, onSelect }) => {

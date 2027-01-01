@@ -3,6 +3,7 @@ import { TimerFeature } from '../features/timer/TimerFeature';
 import { QuestionsFeature } from '../features/questions/QuestionsFeature';
 import { GamesHubFeature } from '../features/games/GamesHubFeature';
 import { ScoreboardFeature } from '../features/scoreboard/ScoreboardFeature';
+import { TeamMakerFeature } from '../features/team-maker/TeamMakerFeature';
 
 /**
  * رجیستری ماژول‌های برنامه:
@@ -29,11 +30,20 @@ const RAW_FEATURES: AppFeatureModule[] = [
     Component: QuestionsFeature,
   },
   {
+    id: 'team-maker',
+    title: 'تیم‌ساز مسابقه',
+    shortTitle: 'تیم‌ساز',
+    accent: 'mint',
+    order: 3,
+    iconName: 'teams',
+    Component: TeamMakerFeature,
+  },
+  {
     id: 'games',
     title: 'قوانین و روند بازی‌ها',
     shortTitle: 'بازی‌ها',
     accent: 'amber',
-    order: 3,
+    order: 4,
     iconName: 'games',
     Component: GamesHubFeature,
   },
@@ -42,7 +52,7 @@ const RAW_FEATURES: AppFeatureModule[] = [
     title: 'تیک‌شماری و امتیاز',
     shortTitle: 'امتیاز',
     accent: 'cyan',
-    order: 4,
+    order: 5,
     iconName: 'scoreboard',
     Component: ScoreboardFeature,
   },

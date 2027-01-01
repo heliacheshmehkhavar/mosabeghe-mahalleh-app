@@ -74,6 +74,6 @@ export interface AppFeatureModule {
   shortTitle: string;
   accent: AccentColor;
   order: number;
-  iconName: 'timer' | 'archive' | 'games' | 'scoreboard';
+  iconName: 'timer' | 'archive' | 'games' | 'scoreboard' | 'teams';
   Component: ComponentType<{ ctx: AppContextValue }>;
 }
